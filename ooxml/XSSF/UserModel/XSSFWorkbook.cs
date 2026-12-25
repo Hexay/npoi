@@ -2475,33 +2475,23 @@ namespace NPOI.XSSF.UserModel
 
         public int AddPicture(byte[] pictureData, PictureType format)
         {
-            int imageNumber = 1;
             List<XSSFPictureData> allPics = (List<XSSFPictureData>)GetAllPictures();
-
-            if (allPics.Count > 0)
+            bool[] usedNumbers = new bool[allPics.Count + 2];
+            foreach (XSSFPictureData pic in allPics)
             {
-                List<int> sortedIndexs = new List<int> { 0 };
-
-                sortedIndexs.AddRange
-                    (
-                        allPics
-                            .Select(pic => XSSFPictureData.RELATIONS[(int)pic.PictureType].GetFileNameIndex(pic))
-                            .OrderBy(i => i)
-                            .ToList()
-                    );
-
-                int previous = sortedIndexs[0];
-                for (int index = 1; index < sortedIndexs.Count; index++)
+                int number = pic.FileNameIndex;
+                if (number < usedNumbers.Length)
                 {
-                    if (sortedIndexs[index] > previous + 1)
-                        break;
-
-                    previous = sortedIndexs[index];
+                    usedNumbers[number] = true;
                 }
-
-                imageNumber = previous + 1;
             }
-            
+
+            int imageNumber = 1;
+            while (usedNumbers[imageNumber])
+            {
+                imageNumber++;
+            }
+
             XSSFPictureData img = (XSSFPictureData)CreateRelationship(XSSFPictureData.RELATIONS[(int)format], XSSFFactory.GetInstance(), imageNumber, true).DocumentPart;
             try
             {

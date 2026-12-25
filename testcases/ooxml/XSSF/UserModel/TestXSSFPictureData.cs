@@ -115,6 +115,43 @@ namespace TestCases.XSSF.UserModel
 
         }
 
+        [Test]
+        public void TestAddPictureUsesLowestFreeNumber()
+        {
+            XSSFWorkbook wb = new XSSFWorkbook();
+            byte[] data = { 1, 2, 3 };
+            for (int i = 0; i < 4; i++)
+            {
+                wb.AddPicture(data, i % 2 == 0 ? PictureType.JPEG : PictureType.PNG);
+            }
+            RemovePicture(wb, 2);
+            RemovePicture(wb, 1);
+
+            wb = (XSSFWorkbook)XSSFTestDataSamples.WriteOutAndReadBack(wb);
+            ClassicAssert.AreEqual(2, wb.GetAllPictures().Count);
+
+            ClassicAssert.AreEqual("/xl/media/image2.png", AddPicture(wb, data, PictureType.PNG));
+            ClassicAssert.AreEqual("/xl/media/image3.jpeg", AddPicture(wb, data, PictureType.JPEG));
+            ClassicAssert.AreEqual("/xl/media/image5.jpeg", AddPicture(wb, data, PictureType.JPEG));
+
+            RemovePicture(wb, 2);
+            ClassicAssert.AreEqual("/xl/media/image2.jpeg", AddPicture(wb, data, PictureType.JPEG));
+            ClassicAssert.AreEqual("/xl/media/image6.png", AddPicture(wb, data, PictureType.PNG));
+        }
+
+        private static string AddPicture(XSSFWorkbook wb, byte[] data, PictureType format)
+        {
+            int index = wb.AddPicture(data, format);
+            return ((XSSFPictureData)wb.GetAllPictures()[index]).GetPackagePart().PartName.Name;
+        }
+
+        private static void RemovePicture(XSSFWorkbook wb, int index)
+        {
+            IList pictures = wb.GetAllPictures();
+            wb.Package.RemovePart(((XSSFPictureData)pictures[index]).GetPackagePart());
+            pictures.RemoveAt(index);
+        }
+
         /**
          * Bug 53568:  XSSFPicture.PictureData can return null.
          */

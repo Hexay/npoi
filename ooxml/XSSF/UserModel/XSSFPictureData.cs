@@ -122,6 +122,17 @@ namespace NPOI.XSSF.UserModel
         }
 
 
+        private int? fileNameIndex;
+
+        internal int FileNameIndex
+        {
+            get
+            {
+                fileNameIndex ??= RELATIONS[(int)PictureType].GetFileNameIndex(this);
+                return fileNameIndex.Value;
+            }
+        }
+
         /// <summary>
         /// Gets the picture data as a byte array.
         /// </summary>
