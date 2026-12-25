@@ -664,6 +664,27 @@ namespace TestCases.XSSF.UserModel
         }
 
         [Test]
+        public void TestAddMergedRegionChecksCurrentRegions()
+        {
+            XSSFWorkbook workbook = new XSSFWorkbook();
+            XSSFSheet sheet = (XSSFSheet)workbook.CreateSheet();
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A1:B2"));
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("C3:D4"));
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("E5:F6"));
+            Assert.Throws<InvalidOperationException>(() => sheet.AddMergedRegion(CellRangeAddress.ValueOf("D4:E4")));
+
+            sheet.RemoveMergedRegion(0);
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("A1:B1"));
+
+            // Regions changed through the CT_Worksheet are seen by the next add
+            sheet.GetCTWorksheet().mergeCells.GetMergeCellArray(0).@ref = "H1:I1";
+            sheet.AddMergedRegion(CellRangeAddress.ValueOf("D4:E4"));
+            Assert.Throws<InvalidOperationException>(() => sheet.AddMergedRegion(CellRangeAddress.ValueOf("I1:I2")));
+
+            workbook.Close();
+        }
+
+        [Test]
         public void TestRemoveMergedRegionsOnEmptySheet()
         {
             // Verify RemoveMergedRegions on a sheet with no merge cells does not throw

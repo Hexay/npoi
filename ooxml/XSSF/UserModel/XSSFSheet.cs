@@ -90,6 +90,8 @@ namespace NPOI.XSSF.UserModel
         private readonly object _loadLock = new object();
         internal int _parseCount = 0;
         private List<CellRangeAddress> _cachedMergedRegions;
+        private readonly List<string> _parsedMergedRefs = new List<string>();
+        private readonly List<CellRangeAddress> _parsedMergedRegions = new List<CellRangeAddress>();
 
         private CT_Pane Pane
         {
@@ -5075,6 +5077,32 @@ namespace NPOI.XSSF.UserModel
             _cachedMergedRegions = null;
         }
 
+        // Kept across adds, so only new or changed references are parsed.
+        // The regions are mutable, so this list must not be handed out to callers.
+        private List<CellRangeAddress> GetParsedMergedRegions()
+        {
+            CT_MergeCells ctMergeCells = worksheet.mergeCells;
+            int size = ctMergeCells != null ? ctMergeCells.sizeOfMergeCellArray() : 0;
+            for(int i = 0; i < size; i++)
+            {
+                string ref1 = ctMergeCells.GetMergeCellArray(i).@ref;
+                if(i == _parsedMergedRefs.Count)
+                {
+                    _parsedMergedRegions.Add(CellRangeAddress.ValueOf(ref1));
+                    _parsedMergedRefs.Add(ref1);
+                }
+                else if(_parsedMergedRefs[i] != ref1)
+                {
+                    _parsedMergedRegions[i] = CellRangeAddress.ValueOf(ref1);
+                    _parsedMergedRefs[i] = ref1;
+                }
+            }
+
+            _parsedMergedRefs.RemoveRange(size, _parsedMergedRefs.Count - size);
+            _parsedMergedRegions.RemoveRange(size, _parsedMergedRegions.Count - size);
+            return _parsedMergedRegions;
+        }
+
         /// <summary>
         /// Verify that candidate region does not intersect with an existing
         /// merged region in this sheet
@@ -5084,7 +5112,7 @@ namespace NPOI.XSSF.UserModel
         /// intersects an existing merged region in this sheet</exception>
         private void ValidateMergedRegions(CellRangeAddress candidateRegion)
         {
-            foreach(CellRangeAddress existingRegion in MergedRegions)
+            foreach(CellRangeAddress existingRegion in _cachedMergedRegions ?? GetParsedMergedRegions())
             {
                 if(existingRegion.Intersects(candidateRegion))
                 {
